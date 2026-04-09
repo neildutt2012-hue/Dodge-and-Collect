@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Neon Dash</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<style>
+    * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+        font-family: 'Segoe UI', sans-serif;
+    }
+
+    body {
+        background: radial-gradient(circle at top, #0f172a, #020617);
+        overflow: hidden;
+        color: white;
+    }
+
+    canvas {
+        display: block;
+    }
+
+    #ui {
+        position: absolute;
+        top: 20px;
+        left: 20px;
+        z-index: 10;
+    }
+
+    #score {
+        font-size: 22px;
+        font-weight: bold;
+        letter-spacing: 1px;
+    }
+
+    #gameOver {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+        display: none;
+    }
+
+    #gameOver h1 {
+        font-size: 48px;
+        margin-bottom: 10px;
+    }
+
+    #gameOver button {
+        padding: 12px 24px;
+        border: none;
+        background: #22c55e;
+        color: white;
+        font-size: 18px;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: 0.2s;
+    }
+
+    #gameOver button:hover {
+        background: #16a34a;
+    }
+
+    #startScreen {
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        text-align: center;
+    }
+
+    #startScreen h1 {
+        font-size: 60px;
+        margin-bottom: 20px;
+        background: linear-gradient(45deg, #22c55e, #3b82f6);
+        -webkit-background-clip: text;
+        color: transparent;
+    }
+
+    #startScreen button {
+        padding: 14px 28px;
+        font-size: 20px;
+        border: none;
+        border-radius: 10px;
+        background: #3b82f6;
+        color: white;
+        cursor: pointer;
+    }
+
+    #startScreen button:hover {
+        background: #2563eb;
+    }
+</style>
+</head>
+<body>
+
+<div id="ui">
+    <div id="score">Score: 0</div>
+</div>
+
+<div id="startScreen">
+    <h1>NEON DASH</h1>
+    <button onclick="startGame()">Start Game</button>
+</div>
+
+<div id="gameOver">
+    <h1>Game Over</h1>
+    <p id="finalScore"></p>
+    <button onclick="restartGame()">Play Again</button>
+</div>
+
+<canvas id="game"></canvas>
+
+<script>
+const canvas = document.getElementById("game");
+const ctx = canvas.getContext("2d");
+
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+
+let player, obstacles, pickups, score, speed, gameRunning;
+
+function startGame() {
+    document.getElementById("startScreen").style.display = "none";
+    init();
+    gameRunning = true;
+    loop();
+}
+
+function restartGame() {
+    document.getElementById("gameOver").style.display = "none";
+    init();
+    gameRunning = true;
+    loop();
+}
+
+function init() {
+    player = { x: canvas.width/2, y: canvas.height - 80, size: 20 };
+    obstacles = [];
+    pickups = [];
+    score = 0;
+    speed = 3;
+}
+
+window.addEventListener("mousemove", e => {
+    player.x = e.clientX;
+});
+
+function spawnObstacle() {
+    obstacles.push({
+        x: Math.random() * canvas.width,
+        y: -20,
+        size: 20 + Math.random()*20
+    });
+}
+
+function spawnPickup() {
+    pickups.push({
+        x: Math.random() * canvas.width,
+        y: -20,
+        size: 10
+    });
+}
+
+function drawPlayer() {
+    ctx.beginPath();
+    ctx.arc(player.x, player.y, player.size, 0, Math.PI*2);
+    ctx.fillStyle = "#22c55e";
+    ctx.fill();
+}
+
+function drawObstacles() {
+    ctx.fillStyle = "#ef4444";
+    obstacles.forEach(o => {
+        ctx.beginPath();
+        ctx.arc(o.x, o.y, o.size, 0, Math.PI*2);
+        ctx.fill();
+    });
+}
+
+function drawPickups() {
+    ctx.fillStyle = "#3b82f6";
+    pickups.forEach(p => {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.size, 0, Math.PI*2);
+        ctx.fill();
+    });
+}
+
+function update() {
+    score++;
+    speed += 0.0005;
+
+    if (Math.random() < 0.03) spawnObstacle();
+    if (Math.random() < 0.02) spawnPickup();
+
+    obstacles.forEach(o => o.y += speed);
+    pickups.forEach(p => p.y += speed);
+
+    // Collision
+    obstacles.forEach(o => {
+        const dx = o.x - player.x;
+        const dy = o.y - player.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < o.size + player.size) {
+            endGame();
+        }
+    });
+
+    pickups = pickups.filter(p => {
+        const dx = p.x - player.x;
+        const dy = p.y - player.y;
+        const dist = Math.sqrt(dx*dx + dy*dy);
+
+        if (dist < p.size + player.size) {
+            score += 200;
+            return false;
+        }
+        return true;
+    });
+
+    obstacles = obstacles.filter(o => o.y < canvas.height + 50);
+    pickups = pickups.filter(p => p.y < canvas.height + 50);
+
+    document.getElementById("score").innerText = "Score: " + score;
+}
+
+function draw() {
+    ctx.fillStyle = "rgba(2,6,23,0.3)";
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    drawPlayer();
+    drawObstacles();
+    drawPickups();
+}
+
+function loop() {
+    if (!gameRunning) return;
+
+    update();
+    draw();
+    requestAnimationFrame(loop);
+}
+
+function endGame() {
+    gameRunning = false;
+    document.getElementById("gameOver").style.display = "block";
+    document.getElementById("finalScore").innerText = "Score: " + score;
+}
+
+// Resize support
+window.addEventListener("resize", () => {
+    canvas.width = window.innerWidth;
+    canvas.height = window.innerHeight;
+});
+</script>
+
+</body>
+</html>
